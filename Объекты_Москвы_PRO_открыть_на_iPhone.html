@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>Объекты Москвы PRO</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#0b0d10;--panel:#11151a;--panel2:#171c22;--line:#2a313a;--text:#f7f7f7;--muted:#aeb7c2;--accent:#ff6b2c;--blue:#2878ff;--green:#37c978}
+*{box-sizing:border-box}html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text)}
+.app{height:100%;display:grid;grid-template-columns:390px 1fr}
+.sidebar{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+header{padding:15px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0}.sub{font-size:12px;color:var(--muted);margin-top:4px}
+.controls{padding:12px}.search{width:100%;padding:13px;border-radius:12px;border:1px solid #343b45;background:var(--bg);color:#fff;font-size:16px}
+.filters{display:flex;gap:7px;overflow:auto;margin-top:10px}.chip{border:1px solid #343b45;background:var(--panel2);color:#fff;border-radius:999px;padding:8px 11px;white-space:nowrap}.chip.active{background:var(--accent);border-color:var(--accent)}
+.stats{display:flex;gap:8px;padding:0 12px 8px}.stat{flex:1;text-align:center;padding:9px;background:var(--bg);border:1px solid var(--line);border-radius:11px}.stat b{display:block;font-size:17px}.stat span{font-size:10px;color:var(--muted)}
+.list{overflow:auto;padding:0 10px 100px}.card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.card-head{display:flex;justify-content:space-between;gap:10px}.name{font-weight:800}.priority{font-size:10px;border-radius:999px;padding:5px 7px;height:max-content}.high{background:#5a252b;color:#ffd8dc}.mid{background:#5a4a1e;color:#fff0b3}
+.meta{font-size:12px;color:var(--muted);line-height:1.45;margin-top:6px}.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.tag{font-size:10px;border:1px solid #343b45;border-radius:7px;padding:4px 6px;background:var(--bg)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.btn{border:0;border-radius:9px;padding:10px 6px;text-decoration:none;text-align:center;font-weight:700;font-size:12px}.route{background:var(--blue);color:#fff}.source{background:#2a313a;color:#fff}
+.map-wrap{position:relative}.map{height:100%}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:#fff}
+@media(max-width:800px){.app{display:block}.map-wrap{height:100%}.sidebar{position:absolute;z-index:1000;left:0;right:0;bottom:0;height:56%;border-radius:18px 18px 0 0;border-right:0;border-top:1px solid var(--line)}.map{height:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<header><h1>🏗 Объекты Москвы PRO</h1><div class="sub">Реальные объекты • спутник • маршруты</div></header>
+<div class="controls"><input id="search" class="search" placeholder="Поиск: район, ГКЛ, сварка..."><div id="filters" class="filters"></div></div>
+<div class="stats"><div class="stat"><b id="shown">0</b><span>показано</span></div><div class="stat"><b id="hot">0</b><span>высокий приоритет</span></div></div>
+<div id="list" class="list"></div>
+</aside>
+<main class="map-wrap"><div id="map" class="map"></div></main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const objects=[{"id": 1, "name": "Логистический комплекс в Терехове", "address": "Москва, Терехово", "category": "Склад / логистика", "stage": "Концепция согласована", "developer": "Уточняется", "contractor": "Уточняется", "phone": "", "works": ["Металл", "Сварка", "Фасады", "Окна", "ГКЛ"], "priority": "Высокий", "lat": 55.7579, "lon": 37.4382, "source": "https://stroi.mos.ru/"}, {"id": 2, "name": "Логистический комплекс «Внуково 2»", "address": "Москва, район Внуково", "category": "Склад / логистика", "stage": "Архитектурное решение согласовано", "developer": "Уточняется", "contractor": "Уточняется", "phone": "", "works": ["Металл", "Сварка", "Фасады", "Окна", "ГКЛ"], "priority": "Высокий", "lat": 55.6068, "lon": 37.2867, "source": "https://stroi.mos.ru/"}, {"id": 3, "name": "Логистический парк «Соколово»", "address": "Москва, ТиНАО", "category": "Склад / логистика", "stage": "Согласованы новые корпуса", "developer": "Уточняется", "contractor": "Уточняется", "phone": "", "works": ["Металл", "Сварка", "Фасады", "Окна"], "priority": "Высокий", "lat": 55.414, "lon": 37.105, "source": "https://stroi.mos.ru/"}, {"id": 4, "name": "Реновация в Котловке", "address": "Москва, район Котловка", "category": "Реновация", "stage": "Монолитные работы", "developer": "Фонд реновации Москвы", "contractor": "Уточняется", "phone": "", "works": ["Окна", "Фасады", "ГКЛ", "Металл", "Отделка"], "priority": "Высокий", "lat": 55.676, "lon": 37.6, "source": "https://stroi.mos.ru/"}, {"id": 5, "name": "Реновация в Люблине", "address": "Москва, район Люблино", "category": "Реновация", "stage": "Подготовка площадки", "developer": "Фонд реновации Москвы", "contractor": "Уточняется", "phone": "", "works": ["Окна", "Фасады", "ГКЛ", "Металл", "Отделка"], "priority": "Средний", "lat": 55.6769, "lon": 37.761, "source": "https://stroi.mos.ru/"}, {"id": 6, "name": "Комплекс на Лужнецкой набережной", "address": "Москва, Лужнецкая набережная", "category": "ЖК / офисы", "stage": "Строительство корпусов", "developer": "Уточняется", "contractor": "Уточняется", "phone": "", "works": ["Фасады", "Окна", "ГКЛ", "Металл", "Отделка"], "priority": "Высокий", "lat": 55.7188, "lon": 37.552, "source": "https://stroi.mos.ru/"}, {"id": 7, "name": "ICE TOWERS", "address": "Москва, район Проспект Вернадского", "category": "ЖК", "stage": "Проектирование / подготовка", "developer": "Град Плаза", "contractor": "Уточняется", "phone": "", "works": ["Фасады", "Окна", "Металл", "ГКЛ", "Отделка"], "priority": "Средний", "lat": 55.6745, "lon": 37.503, "source": "https://stroi.mos.ru/"}, {"id": 8, "name": "Новый центр больницы им. Демихова", "address": "Москва, район Текстильщики", "category": "Медицина", "stage": "Проектирование / подготовка", "developer": "Город Москва", "contractor": "Уточняется", "phone": "", "works": ["ГКЛ", "Металл", "Окна", "Фасады", "Сварка"], "priority": "Высокий", "lat": 55.7085, "lon": 37.7347, "source": "https://stroi.mos.ru/"}, {"id": 9, "name": "Школы в ТиНАО", "address": "Москва, ТиНАО", "category": "Образование", "stage": "Строительство и ввод", "developer": "Инвесторы жилых проектов", "contractor": "Уточняется", "phone": "", "works": ["Окна", "Фасады", "ГКЛ", "Металл", "Отделка"], "priority": "Средний", "lat": 55.56, "lon": 37.35, "source": "https://stroi.mos.ru/"}, {"id": 10, "name": "Логистический комплекс 77 тыс. м²", "address": "Москва, ТиНАО", "category": "Склад / логистика", "stage": "Проект объявлен", "developer": "Уточняется", "contractor": "Уточняется", "phone": "", "works": ["Металл", "Сварка", "Фасады", "Окна"], "priority": "Высокий", "lat": 55.47, "lon": 37.28, "source": "https://stroi.mos.ru/"}];
+let active="Все";let markers=[];
+const cats=["Все","ГКЛ","Фасады","Окна","Металл","Сварка","Склад / логистика","Реновация"];
+const map=L.map("map").setView([55.7512,37.6184],9);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"© Esri"}).addTo(map);
+function matches(o){const q=document.getElementById("search").value.toLowerCase().trim();const text=(o.name+" "+o.address+" "+o.category+" "+o.stage+" "+o.developer+" "+o.contractor+" "+o.works.join(" ")).toLowerCase();const cat=active==="Все"||o.category===active||o.works.includes(active);return cat&&(!q||text.includes(q));}
+function render(){markers.forEach(m=>map.removeLayer(m));markers=[];const rows=objects.filter(matches);document.getElementById("shown").textContent=rows.length;document.getElementById("hot").textContent=rows.filter(x=>x.priority==="Высокий").length;const list=document.getElementById("list");list.innerHTML="";rows.forEach(o=>{const m=L.marker([o.lat,o.lon]).addTo(map).bindPopup(`<b>${o.name}</b><br>${o.address}`);markers.push(m);const route=`https://yandex.ru/maps/?rtext=~${o.lat},${o.lon}&rtt=auto`;const card=document.createElement("div");card.className="card";card.innerHTML=`<div class="card-head"><div class="name">${o.name}</div><span class="priority ${o.priority==="Высокий"?"high":"mid"}">${o.priority}</span></div><div class="meta">📍 ${o.address}<br>🏢 ${o.developer}<br>🚧 ${o.stage}</div><div class="tags">${o.works.map(w=>`<span class="tag">${w}</span>`).join("")}</div><div class="actions"><a class="btn route" target="_blank" href="${route}">🚗 Маршрут</a><a class="btn source" target="_blank" href="${o.source}">Источник</a></div>`;card.querySelector(".name").onclick=()=>{map.setView([o.lat,o.lon],15);m.openPopup()};list.appendChild(card)});if(markers.length)map.fitBounds(L.featureGroup(markers).getBounds().pad(.12));}
+const f=document.getElementById("filters");cats.forEach(c=>{const b=document.createElement("button");b.className="chip"+(c==="Все"?" active":"");b.textContent=c;b.onclick=()=>{active=c;document.querySelectorAll(".chip").forEach(x=>x.classList.remove("active"));b.classList.add("active");render()};f.appendChild(b)});
+document.getElementById("search").addEventListener("input",render);render();
+</script>
+</body></html>
